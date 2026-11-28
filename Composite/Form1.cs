@@ -11,6 +11,7 @@
         public Form1()
         {
             InitializeComponent();
+            UiTheme.Theme.Apply(this);
 
             // Типові межі NumericUpDown (0–100, без дробів) не дозволяли ввести
             // ні ціну на зразок 12000, ні вагу 3.2 г.

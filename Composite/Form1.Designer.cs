@@ -217,7 +217,7 @@
             Controls.Add(txtMaterialOrPurpose);
             Controls.Add(txtName);
             Name = "Form1";
-            Text = "Form1";
+            Text = "Шкатулка для прикрас";
             Load += Form1_Load;
             ((System.ComponentModel.ISupportInitialize)nudPrice).EndInit();
             ((System.ComponentModel.ISupportInitialize)nudWeight).EndInit();
