@@ -26,11 +26,12 @@ namespace Composite
         public decimal GetPrice() => _children.Sum(c => c.GetPrice());
         public double GetWeight() => _children.Sum(c => c.GetWeight());
 
-        public virtual void Display(int indent, Action<string> writeLine)
-        {
-            writeLine(new string(' ', indent) +
-                      $"▸ {_name} | Сума: {GetPrice()} | Вага: {GetWeight():0.###}");
+        /// <summary>Рядок-заголовок вузла для текстового подання структури.</summary>
+        protected virtual string DisplayHeader() => $"▸ {_name}";
 
+        public void Display(int indent, Action<string> writeLine)
+        {
+            writeLine(new string(' ', indent) + DisplayHeader() + $" | Сума: {GetPrice()} | Вага: {GetWeight():0.###}");
             foreach (var child in _children)
                 child.Display(indent + 2, writeLine);
         }

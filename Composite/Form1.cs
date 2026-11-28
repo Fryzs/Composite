@@ -1,187 +1,185 @@
-namespace Composite
+﻿namespace Composite
 {
     public partial class Form1 : Form
     {
-        private JewelryBox _root;
+        private const string TypeCompartment = "Відділення";
+        private const string TypeSection = "Секція";
+        private const string TypeItem = "Прикраса";
+
+        private JewelryBox _root = null!;
+
         public Form1()
         {
             InitializeComponent();
+
+            // Типові межі NumericUpDown (0–100, без дробів) не дозволяли ввести
+            // ні ціну на зразок 12000, ні вагу 3.2 г.
+            nudPrice.Maximum = 10_000_000m;
+            nudPrice.DecimalPlaces = 2;
+            nudWeight.Maximum = 100_000m;
+            nudWeight.DecimalPlaces = 2;
+            nudWeight.Increment = 0.1m;
+            nudCapacity.Minimum = 1;
         }
 
         private void Form1_Load(object sender, EventArgs e)
         {
             cbType.Items.Clear();
-            cbType.Items.AddRange(new object[] { "³�������", "������", "��������" });
-            cbType.SelectedIndex = 0; 
+            cbType.Items.AddRange(new object[] { TypeCompartment, TypeSection, TypeItem });
+            cbType.SelectedIndex = 0;
 
-            _root = new JewelryBox("�������� �1", "������", true);
+            _root = new JewelryBox("Шкатулка №1", "дерево", true);
 
-            var compRings = new Compartment("³������� A", "�����");
-            compRings.Add(new JewelryItem("ʳ����", "������", 12000m, 3.2));
+            var compRings = new Compartment("Відділення A", "кільця");
+            compRings.Add(new JewelryItem("Кільце", "золото", 12000m, 3.2));
 
-            var compEarrings = new Compartment("³������� B", "�������");
-            var sec1 = new Section("������ 1", 10);
-            sec1.Add(new JewelryItem("�������-��������", "�����", 950m, 1.4));
-
+            var compEarrings = new Compartment("Відділення B", "сережки");
+            var sec1 = new Section("Секція 1", 10);
+            sec1.Add(new JewelryItem("Сережки-гвоздики", "срібло", 950m, 1.4));
             compEarrings.Add(sec1);
 
             _root.Add(compRings);
             _root.Add(compEarrings);
 
-            RenderTree();
+            RenderTree(_root);
             UpdateTotalsAndText();
         }
 
+        // ═══════════════════════════════════════════════════════════════════════
+        //  Дерево
+        // ═══════════════════════════════════════════════════════════════════════
 
-        private void RenderTree()
+        /// <summary>Перебудовує дерево і виділяє вузол <paramref name="select"/>.</summary>
+        private void RenderTree(IBoxComponent select)
         {
+            tv.BeginUpdate();
             tv.Nodes.Clear();
-
             var rootNode = CreateNode(_root);
             tv.Nodes.Add(rootNode);
-
-            rootNode.Expand();
-            tv.SelectedNode = rootNode;
+            tv.ExpandAll();
+            tv.SelectedNode = FindNode(rootNode, select) ?? rootNode;
+            tv.EndUpdate();
         }
+
+        private static TreeNode? FindNode(TreeNode node, IBoxComponent component)
+        {
+            if (node.Tag == component) return node;
+            foreach (TreeNode child in node.Nodes)
+            {
+                var found = FindNode(child, component);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
         private TreeNode CreateNode(IBoxComponent component)
         {
-            var node = new TreeNode(GetNodeText(component));
-            node.Tag = component;
-
+            var node = new TreeNode(GetNodeText(component)) { Tag = component };
             if (component is BoxComposite composite)
             {
                 foreach (var child in composite.Children)
                     node.Nodes.Add(CreateNode(child));
             }
-
             return node;
         }
-        private string GetNodeText(IBoxComponent c)
-        {
-            if (c is JewelryBox box)
-                return $"��������: {box.GetName()}";
-            if (c is Compartment comp)
-                return $"³�������: {comp.GetName()}";
-            if (c is Section sec)
-                return $"������: {sec.GetName()}";
-            if (c is JewelryItem item)
-                return $"��������: {item.GetName()}";
 
-            return c.GetName();
-        }
+        private static string GetNodeText(IBoxComponent c) => c switch
+        {
+            JewelryBox box => $"Шкатулка: {box.GetName()}",
+            Compartment comp => $"Відділення: {comp.GetName()}",
+            Section sec => $"Секція: {sec.GetName()} ({sec.Children.Count}/{sec.Capacity})",
+            JewelryItem item => $"Прикраса: {item.GetName()}",
+            _ => c.GetName(),
+        };
+
+        // ═══════════════════════════════════════════════════════════════════════
+        //  Додавання / видалення
+        // ═══════════════════════════════════════════════════════════════════════
+
         private void btnAdd_Click(object sender, EventArgs e)
         {
-            if (tv.SelectedNode == null)
+            if (tv.SelectedNode?.Tag is not BoxComposite target)
             {
-                MessageBox.Show("������ ����� � �����.");
+                MessageBox.Show(this, "Оберіть у дереві шкатулку, відділення або секцію (не прикрасу).", "Додавання");
                 return;
             }
 
-            var selected = tv.SelectedNode.Tag as IBoxComponent;
-
-            if (selected is not BoxComposite targetComposite)
-            {
-                MessageBox.Show("�������� ����� ���� � ��������/��������/������ (�� � ��������).");
-                return;
-            }
-
-            string type = cbType.SelectedItem?.ToString() ?? "��������";
-            string name = (txtName.Text ?? "").Trim();
-            string extra = (txtMaterialOrPurpose.Text ?? "").Trim();
+            string type = cbType.SelectedItem?.ToString() ?? TypeItem;
+            string name = txtName.Text.Trim();
+            string extra = txtMaterialOrPurpose.Text.Trim();
 
             if (string.IsNullOrWhiteSpace(name))
             {
-                MessageBox.Show("������ �����.");
+                MessageBox.Show(this, "Введіть назву.", "Додавання");
+                txtName.Focus();
                 return;
             }
 
-            IBoxComponent newComponent;
+            IBoxComponent newComponent = type switch
+            {
+                TypeCompartment => new Compartment(name, string.IsNullOrWhiteSpace(extra) ? "загальне" : extra),
+                TypeSection => new Section(name, (int)nudCapacity.Value),
+                _ => new JewelryItem(name, string.IsNullOrWhiteSpace(extra) ? "невідомо" : extra,
+                                     nudPrice.Value, (double)nudWeight.Value),
+            };
 
-            if (type == "³�������")
+            try
             {
-                if (string.IsNullOrWhiteSpace(extra)) extra = "��������";
-                newComponent = new Compartment(name, extra);
+                target.Add(newComponent);
             }
-            else if (type == "������")
+            catch (InvalidOperationException ex)
             {
-                int cap = (int)nudCapacity.Value;
-                newComponent = new Section(name, cap);
-            }
-            else // ��������
-            {
-                if (string.IsNullOrWhiteSpace(extra)) extra = "�������";
-                decimal price = nudPrice.Value;
-                double weight = (double)nudWeight.Value;
-                newComponent = new JewelryItem(name, extra, price, weight);
+                MessageBox.Show(this, ex.Message, "Додавання", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
 
-            targetComposite.Add(newComponent);
-
-            // ����������
-            RenderTree();
+            // Виділення лишається на тому ж контейнері, тож можна додавати далі.
+            RenderTree(target);
             UpdateTotalsAndText();
+            txtName.Clear();
+            txtName.Focus();
         }
 
         private void btnRemove_Click(object sender, EventArgs e)
         {
-            if (tv.SelectedNode == null) return;
-
-            // �� ��������� root
-            if (tv.SelectedNode.Parent == null)
+            var node = tv.SelectedNode;
+            if (node == null) return;
+            if (node.Parent == null)
             {
-                MessageBox.Show("�������� (�����) �������� �� �����.");
+                MessageBox.Show(this, "Шкатулку (корінь) видаляти не можна.", "Видалення");
                 return;
             }
 
-            var node = tv.SelectedNode;
-            var parentNode = node.Parent;
+            if (node.Parent.Tag is not BoxComposite parent || node.Tag is not IBoxComponent current) return;
 
-            var parentComp = parentNode.Tag as BoxComposite;
-            var currentComp = node.Tag as IBoxComponent;
-
-            if (parentComp == null || currentComp == null) return;
-
-            parentComp.Remove(currentComp);
-
-            RenderTree();
+            parent.Remove(current);
+            RenderTree(parent);
             UpdateTotalsAndText();
         }
 
-        private void tv_AfterSelect(object sender, TreeViewEventArgs e)
-        {
-            lblTotals.Text = $"����� � ��������: ֳ�� = {_root.GetPrice()} | ���� = {_root.GetWeight():0.###}";
+        // ═══════════════════════════════════════════════════════════════════════
+        //  Підсумки
+        // ═══════════════════════════════════════════════════════════════════════
 
-            txtStructure.Clear();
-            _root.Display(0, line => txtStructure.AppendText(line + Environment.NewLine));
+        private void tv_AfterSelect(object sender, TreeViewEventArgs e) => UpdateTotalsAndText();
 
-        }
-
-        private void btnRefreshText_Click(object sender, EventArgs e)
-        {
-            lblTotals.Text = $"����� � ��������: ֳ�� = {_root.GetPrice()} | ���� = {_root.GetWeight():0.###}";
-
-            txtStructure.Clear();
-            _root.Display(0, line => txtStructure.AppendText(line + Environment.NewLine));
-
-        }
+        private void btnRefreshText_Click(object sender, EventArgs e) => UpdateTotalsAndText();
 
         private void cbType_SelectedIndexChanged(object sender, EventArgs e)
         {
-            bool isJewelry = cbType.SelectedItem?.ToString() == "��������";
-            bool isSection = cbType.SelectedItem?.ToString() == "������";
-
-            nudPrice.Enabled = isJewelry;
-            nudWeight.Enabled = isJewelry;
-            txtMaterialOrPurpose.Enabled = true; 
-            nudCapacity.Enabled = isSection;
+            string? type = cbType.SelectedItem?.ToString();
+            nudPrice.Enabled = type == TypeItem;
+            nudWeight.Enabled = type == TypeItem;
+            nudCapacity.Enabled = type == TypeSection;
+            txtMaterialOrPurpose.Enabled = type != TypeSection; // секції матеріал/призначення не потрібні
         }
+
         private void UpdateTotalsAndText()
         {
-            lblTotals.Text = $"����� � ��������: ֳ�� = {_root.GetPrice()} | ���� = {_root.GetWeight():0.###}";
-
-            txtStructure.Clear();
-            _root.Display(0, line => txtStructure.AppendText(line + Environment.NewLine));
+            lblTotals.Text = $"Разом у шкатулці: Ціна = {_root.GetPrice()} | Вага = {_root.GetWeight():0.###}";
+            var lines = new List<string>();
+            _root.Display(0, lines.Add);
+            txtStructure.Lines = lines.ToArray();
         }
     }
-
 }

@@ -16,13 +16,17 @@ namespace Composite
             Capacity = capacity;
         }
 
-        public override void Display(int indent, Action<string> writeLine)
-        {
-            writeLine(new string(' ', indent) +
-                      $"▦ Секція: {_name} | Місткість: {Capacity} | Сума: {GetPrice()} | Вага: {GetWeight():0.###}");
+        public bool IsFull => Children.Count >= Capacity;
 
-            foreach (var child in _children)
-                child.Display(indent + 2, writeLine);
+        public override void Add(IBoxComponent component)
+        {
+            // Раніше місткість лише показувалась, а додавати можна було без обмежень.
+            if (IsFull)
+                throw new InvalidOperationException($"Секція «{_name}» заповнена (місткість {Capacity}).");
+            base.Add(component);
         }
+
+        protected override string DisplayHeader() =>
+            $"▦ Секція: {_name} | Місткість: {Capacity}";
     }
 }
